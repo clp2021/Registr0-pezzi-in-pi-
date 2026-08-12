@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gestione Pezzi in Più & Turni</title>
+    <style>
+        :root {
+            --primary: #10b981;
+            --primary-dark: #059669;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #cbd5e1;
+            --danger: #ef4444;
+            --warning: #d97706;
+            --info: #3b82f6;
+            --success-bg: #d1fae5;
+            --success-text: #065f46;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 15px; max-width: 900px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+        header { text-align: center; margin-bottom: 20px; }
+        header h1 { font-size: 1.4rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-main); }
+        
+        .main-content { flex: 1; }
+        .card { background: var(--card-bg); border-radius: 8px; padding: 15px; margin-bottom: 20px; border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .card h2 { font-size: 1.1rem; margin-bottom: 12px; }
+        
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
+        label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; color: var(--text-muted); }
+        
+        /* Font a 16px per blocco zoom smartphone */
+        input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; background: #fff; height: 40px; }
+        input:focus, select:focus { outline: 2px solid var(--primary); }
+        
+        .btn { background-color: var(--primary); color: white; border: none; padding: 12px; border-radius: 6px; font-weight: 600; cursor: pointer; width: 100%; font-size: 0.95rem; margin-top: 5px; }
+        .btn:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: var(--info); }
+        .btn-secondary:hover { background-color: #2563eb; }
+        .btn-outline { background-color: transparent; color: var(--text-main); border: 1px solid var(--border); }
+        .btn-outline:hover { background-color: #f1f5f9; }
+        .btn-danger { background-color: transparent; color: var(--danger); border: 1px solid var(--danger); }
+        .btn-danger:hover { background-color: #fef2f2; }
+        .btn-sm { padding: 4px 8px; font-size: 0.75rem; height: auto; width: auto; display: inline-block; }
+
+        .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: center; min-width: 600px; }
+        th, td { border: 1px solid var(--border); padding: 8px 6px; vertical-align: middle; }
+        th { background-color: #f1f5f9; font-weight: 700; color: var(--text-main); font-size: 0.75rem; text-transform: uppercase; }
+        
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; display: inline-block; }
+        .badge-pending { background-color: #fef3c7; color: #92400e; }
+        .badge-paid { background-color: var(--success-bg); color: var(--success-text); }
+
+        .summary-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 15px; }
+        .stat-card { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 12px; text-align: center; }
+        .stat-card .val { font-size: 1.2rem; font-weight: bold; color: var(--primary-dark); margin-top: 4px; }
+
+        .flex-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+        .flex-btns .btn { flex: 1; min-width: 150px; }
+
+        .filter-bar { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 15px; background: #f1f5f9; padding: 10px; border-radius: 6px; }
+        .filter-bar > div { flex: 1; min-width: 130px; }
+
+        footer { text-align: center; padding: 15px 0 5px 0; font-size: 0.75rem; color: var(--text-muted); }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .card, header { box-shadow: none; border: none; padding: 0; margin-bottom: 15px; }
+            .no-print { display: none !important; }
+            .table-responsive { overflow: visible; }
+            table { min-width: 100%; }
+            th, td { border: 1px solid #000; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-content">
+        <header>
+            <h1>REGISTRO PEZZI IN PIÙ</h1>
+        </header>
+
+        <div class="card no-print" style="border-left: 4px solid var(--primary);">
+            <h2>➕ Nuova Operazione</h2>
+            <form id="formPezzi" onsubmit="aggiungiLavoro(event)">
+                <div class="form-row">
+                    <div>
+                        <label for="inpData">Data:</label>
+                        <input type="date" id="inpData" required>
+                    </div>
+                    <div>
+                        <label for="inpNave">Nome Nave:</label>
+                        <input type="text" id="inpNave" placeholder="es. Excellent" required>
+                    </div>
+                    <div>
+                        <label for="inpPezzi">Pezzi Totali:</label>
+                        <input type="number" id="inpPezzi" min="1" placeholder="es. 150" required>
+                    </div>
+                    <div>
+                        <label for="inpPersone">N. Persone:</label>
+                        <input type="number" id="inpPersone" min="1" placeholder="es. 10" value="1" required>
+                    </div>
+                </div>
+                <button class="btn" type="submit">💾 Registra Lavoro</button>
+            </form>
+        </div>
+
+        <div class="card no-print">
+            <h2>🔍 Filtra Periodo & Esporta</h2>
+            <div class="filter-bar">
+                <div>
+                    <label for="fDaData">Da Data:</label>
+                    <input type="date" id="fDaData" onchange="aggiornaVista()">
+                </div>
+                <div>
+                    <label for="fAData">A Data:</label>
+                    <input type="date" id="fAData" onchange="aggiornaVista()">
+                </div>
+                <div>
+                    <label for="fStato">Stato:</label>
+                    <select id="fStato" onchange="aggiornaVista()">
+                        <option value="TUTTI">Tutti</option>
+                        <option value="ATTESA">In Attesa</option>
+                        <option value="SALDATI">Saldati</option>
+                    </select>
+                </div>
+                <div style="flex: 0;">
+                    <button class="btn btn-secondary" style="margin-top: 0; width: auto; padding: 8px 15px;" onclick="esportaPDF()">📄 Esporta PDF Periodo</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;" class="no-print">
+                <h2>📋 Elenco Lavori <span id="lblPeriodo"></span></h2>
+                <button class="btn btn-danger btn-sm" onclick="eliminaSaldati()">🗑️ Rimuovi Saldati</button>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>DATA</th>
+                            <th>NAVE</th>
+                            <th>PEZZI TOT.</th>
+                            <th>PERS.</th>
+                            <th>TOT. NAVE (€)</th>
+                            <th>QUOTA SINGOLA (€)</th>
+                            <th>STATO</th>
+                            <th class="no-print">AZIONI</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+
+            <div class="summary-box">
+                <div class="stat-card">
+                    <label>Totale Guadagno Periodo</label>
+                    <div class="val" id="statTotEuro">€ 0,00</div>
+                </div>
+                <div class="stat-card">
+                    <label>Di cui In Attesa</label>
+                    <div class="val" style="color: var(--warning);" id="statAttesaEuro">€ 0,00</div>
+                </div>
+                <div class="stat-card">
+                    <label>Di cui già Saldati</label>
+                    <div class="val" style="color: var(--primary-dark);" id="statSaldatiEuro">€ 0,00</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card no-print">
+            <h2>💾 Backup & Ripristino Dati</h2>
+            <div class="flex-btns">
+                <button class="btn btn-outline" type="button" onclick="esportaBackupJSON()">📥 Scarica Backup (JSON)</button>
+                <button class="btn btn-outline" type="button" onclick="document.getElementById('fileImport').click()">📤 Carica Backup (JSON)</button>
+                <button class="btn btn-danger" type="button" onclick="resetTutto()">🗑️ Reset Totale Dati</button>
+                <input type="file" id="fileImport" accept=".json" style="display: none;" onchange="importaBackupJSON(event)">
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Sviluppato da Ivan_163
+    </footer>
+
+    <script>
+        let lavori = [];
+
+        // Inizializzazione data odierna
+        document.getElementById('inpData').valueAsDate = new Date();
+
+        function calcolaCompensoNave(pezzi) {
+            if (pezzi <= 0) return 0;
+            if (pezzi <= 18) {
+                return pezzi * 5;
+            } else {
+                return (18 * 5) + ((pezzi - 18) * 10);
+            }
+        }
+
+        function salvaStorage() {
+            localStorage.setItem('gestionePezziData', JSON.stringify(lavori));
+        }
+
+        function caricaStorage() {
+            const data = localStorage.getItem('gestionePezziData');
+            if (data) {
+                try {
+                    lavori = JSON.parse(data);
+                } catch(e) {
+                    lavori = [];
+                }
+            }
+        }
+
+        function aggiungiLavoro(e) {
+            e.preventDefault();
+            const dataVal = document.getElementById('inpData').value;
+            const naveVal = document.getElementById('inpNave').value.trim();
+            const pezziVal = parseInt(document.getElementById('inpPezzi').value);
+            const personeVal = parseInt(document.getElementById('inpPersone').value);
+
+            if (!dataVal || !naveVal || pezziVal <= 0 || personeVal <= 0) return;
+
+            const nuovoLavoro = {
+                id: Date.now(),
+                data: dataVal,
+                nave: naveVal,
+                pezzi: pezziVal,
+                persone: personeVal,
+                saldato: false
+            };
+
+            lavori.push(nuovoLavoro);
+            salvaStorage();
+            
+            // Reset form parziale
+            document.getElementById('inpNave').value = '';
+            document.getElementById('inpPezzi').value = '';
+            document.getElementById('inpPersone').value = '1';
+
+            aggiornaVista();
+        }
+
+        function toggleStato(id) {
+            const idx = lavori.findIndex(l => l.id === id);
+            if (idx !== -1) {
+                lavori[idx].saldato = !lavori[idx].saldato;
+                salvaStorage();
+                aggiornaVista();
+            }
+        }
+
+        function eliminaLavoro(id) {
+            if (confirm("Sei sicuro di voler eliminare questa voce?")) {
+                lavori = lavori.filter(l => l.id !== id);
+                salvaStorage();
+                aggiornaVista();
+            }
+        }
+
+        function eliminaSaldati() {
+            if (confirm("Vuoi rimuovere definitivamente tutti i lavori segnati come SALDATI?")) {
+                lavori = lavori.filter(l => !l.saldato);
+                salvaStorage();
+                aggiornaVista();
+            }
+        }
+
+        function aggiornaVista() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            const dDa = document.getElementById('fDaData').value;
+            const dA = document.getElementById('fAData').value;
+            const fStato = document.getElementById('fStato').value;
+
+            // Filtro per data e stato
+            let filtrati = lavori.filter(item => {
+                if (dDa && item.data < dDa) return false;
+                if (dA && item.data > dA) return false;
+                if (fStato === 'ATTESA' && item.saldato) return false;
+                if (fStato === 'SALDATI' && !item.saldato) return false;
+                return true;
+            });
+
+            // Ordina per data decrescente
+            filtrati.sort((a,b) => b.data.localeCompare(a.data));
+
+            let sumTotEuro = 0;
+            let sumAttesaEuro = 0;
+            let sumSaldatiEuro = 0;
+
+            filtrati.forEach(item => {
+                const totNaveEuro = calcolaCompensoNave(item.pezzi);
+                const quotaSingolaEuro = totNaveEuro / item.persone;
+
+                sumTotEuro += quotaSingolaEuro;
+                if (item.saldato) {
+                    sumSaldatiEuro += quotaSingolaEuro;
+                } else {
+                    sumAttesaEuro += quotaSingolaEuro;
+                }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${formattadata(item.data)}</td>
+                    <td><strong>${item.nave}</strong></td>
+                    <td>${item.pezzi}</td>
+                    <td>${item.persone}</td>
+                    <td>€ ${totNaveEuro.toFixed(2).replace('.', ',')}</td>
+                    <td><strong>€ ${quotaSingolaEuro.toFixed(2).replace('.', ',')}</strong></td>
+                    <td>
+                        <span class="badge ${item.saldato ? 'badge-paid' : 'badge-pending'}">
+                            ${item.saldato ? 'SALDATO' : 'IN ATTESA'}
+                        </span>
+                    </td>
+                    <td class="no-print">
+                        <button class="btn btn-outline btn-sm" onclick="toggleStato(${item.id})">
+                            ${item.saldato ? 'Segna In Attesa' : 'Segna Saldato'}
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="eliminaLavoro(${item.id})">❌</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Aggiorna statistiche
+            document.getElementById('statTotEuro').innerText = `€ ${sumTotEuro.toFixed(2).replace('.', ',')}`;
+            document.getElementById('statAttesaEuro').innerText = `€ ${sumAttesaEuro.toFixed(2).replace('.', ',')}`;
+            document.getElementById('statSaldatiEuro').innerText = `€ ${sumSaldatiEuro.toFixed(2).replace('.', ',')}`;
+        }
+
+        function formattadata(dStr) {
+            if (!dStr) return '';
+            const p = dStr.split('-');
+            return `${p[2]}/${p[1]}/${p[0]}`;
+        }
+
+        function esportaPDF() {
+            window.print();
+        }
+
+        function esportaBackupJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(lavori, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `backup_pezzi_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        function importaBackupJSON(e) {
+            const fileReader = new FileReader();
+            fileReader.onload = function(evt) {
+                try {
+                    const imported = JSON.parse(evt.target.result);
+                    if (Array.isArray(imported)) {
+                        lavori = imported;
+                        salvaStorage();
+                        aggiornaVista();
+                        alert("Backup ripristinato con successo!");
+                    } else {
+                        alert("File JSON non valido.");
+                    }
+                } catch (err) {
+                    alert("Errore durante la lettura del file JSON.");
+                }
+            };
+            if (e.target.files[0]) {
+                fileReader.readAsText(e.target.files[0]);
+            }
+        }
+
+        function resetTutto() {
+            if (confirm("Sei SICURO di voler cancellare TUTTI i dati salvati? L'azione è irreversibile.")) {
+                localStorage.removeItem('gestionePezziData');
+                lavori = [];
+                aggiornaVista();
+            }
+        }
+
+        // Caricamento iniziale
+        caricaStorage();
+        aggiornaVista();
+    </script>
+</body>
+</html>
